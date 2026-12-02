@@ -1,0 +1,6 @@
+{
+  "name": "AB Fertilizer Lab",
+  "description": "ระบบห้องปฏิบัติการจัดการสูตรปุ๋ย A/B คำนวณธาตุอาหาร ขยายสูตร คำนวณ Stock Solution คลังวัตถุดิบ ต้นทุน และบันทึกการผลิต",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

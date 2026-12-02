@@ -1,0 +1,541 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedMapList(arr) {
+      return arr is list && arr.size() <= 50 && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isOptionalNonNegativeNumber(data, field, maxVal) {
+      return !(field in data) || data[field] == null || (data[field] is number && data[field] >= 0 && data[field] <= maxVal);
+    }
+
+    // Pillar 2: Validation Blueprints (Anti-Update-Gap)
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'nameTh', 'nameEn', 'chemicalFormula', 'category',
+          'grade', 'nutrientBasis', 'nutrients', 'nutrientsAdjustedForPurity',
+          'nutrientSource', 'pricePerKg', 'purchaseUnit', 'stockGrams',
+          'minStockGrams', 'supplierId', 'supplierName', 'expiryDate',
+          'compatibilityGroup', 'notes', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'nameTh', 'nameEn', 'chemicalFormula', 'category',
+          'grade', 'purityPercent', 'nutrientBasis', 'nutrients',
+          'nutrientsAdjustedForPurity', 'nutrientSource', 'pricePerKg', 'sellingPricePerKg',
+          'purchaseUnit', 'stockGrams', 'minStockGrams', 'supplierId',
+          'supplierName', 'expiryDate', 'compatibilityGroup',
+          'maxSolubilityGPerL', 'notes', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && data.nameTh is string && data.nameTh.size() >= 1 && data.nameTh.size() <= 160
+        && data.nameEn is string && data.nameEn.size() <= 160
+        && data.chemicalFormula is string && data.chemicalFormula.size() <= 120
+        && data.category in ['macronutrient', 'secondary', 'micronutrient', 'chelate_mix', 'acid_base', 'other']
+        && data.grade is string && data.grade.size() <= 120
+        && isOptionalNonNegativeNumber(data, 'purityPercent', 100)
+        && data.nutrientBasis in ['elemental', 'oxide', 'mixed']
+        && data.nutrients is map && data.nutrients.size() <= 20
+        && data.nutrientsAdjustedForPurity is bool
+        && data.nutrientSource is string && data.nutrientSource.size() <= 300
+        && data.pricePerKg is number && data.pricePerKg >= 0 && data.pricePerKg <= 10000000
+        && isOptionalNonNegativeNumber(data, 'sellingPricePerKg', 10000000)
+        && data.purchaseUnit in ['kg', 'g', 'bag_25kg', 'bag_1kg']
+        && data.stockGrams is number && data.stockGrams >= 0 && data.stockGrams <= 1000000000
+        && data.minStockGrams is number && data.minStockGrams >= 0 && data.minStockGrams <= 1000000000
+        && data.supplierId is string && data.supplierId.size() <= 128
+        && data.supplierName is string && data.supplierName.size() <= 160
+        && data.expiryDate is string && data.expiryDate.size() <= 40
+        && data.compatibilityGroup in ['calcium', 'phosphate', 'sulfate', 'nitrate', 'chelate', 'micro', 'other']
+        && isOptionalNonNegativeNumber(data, 'maxSolubilityGPerL', 50000)
+        && data.notes is string && data.notes.size() <= 1000
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFormula(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'code', 'name', 'description', 'notes', 'status',
+          'currentVersion', 'itemsA', 'itemsB', 'defaultLaborCost',
+          'defaultPackagingCost', 'defaultOtherCost', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'code', 'name', 'description', 'notes', 'status',
+          'currentVersion', 'itemsA', 'itemsB', 'defaultLaborCost',
+          'defaultPackagingCost', 'defaultOtherCost', 'sellingPricePerSet', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 180
+        && data.description is string && data.description.size() <= 1000
+        && data.notes is string && data.notes.size() <= 1000
+        && data.status in ['draft', 'active', 'archived']
+        && data.currentVersion is number && data.currentVersion >= 1 && data.currentVersion <= 10000
+        && isBoundedMapList(data.itemsA)
+        && isBoundedMapList(data.itemsB)
+        && data.defaultLaborCost is number && data.defaultLaborCost >= 0
+        && data.defaultPackagingCost is number && data.defaultPackagingCost >= 0
+        && data.defaultOtherCost is number && data.defaultOtherCost >= 0
+        && isOptionalNonNegativeNumber(data, 'sellingPricePerSet', 100000000)
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFormulaVersion(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'formulaId', 'formulaCode', 'formulaName',
+          'versionNumber', 'changeNote', 'itemsA', 'itemsB',
+          'totalWeightAGrams', 'totalWeightBGrams', 'estimatedMaterialCost', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'formulaId', 'formulaCode', 'formulaName',
+          'versionNumber', 'changeNote', 'itemsA', 'itemsB',
+          'totalWeightAGrams', 'totalWeightBGrams', 'estimatedMaterialCost', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.formulaId)
+        && data.formulaCode is string && data.formulaCode.size() >= 1 && data.formulaCode.size() <= 40
+        && data.formulaName is string && data.formulaName.size() >= 1 && data.formulaName.size() <= 180
+        && data.versionNumber is number && data.versionNumber >= 1
+        && data.changeNote is string && data.changeNote.size() <= 500
+        && isBoundedMapList(data.itemsA)
+        && isBoundedMapList(data.itemsB)
+        && data.totalWeightAGrams is number && data.totalWeightAGrams >= 0
+        && data.totalWeightBGrams is number && data.totalWeightBGrams >= 0
+        && data.estimatedMaterialCost is number && data.estimatedMaterialCost >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProduction(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'batchNumber', 'productionDate', 'formulaId',
+          'formulaCode', 'formulaName', 'formulaVersion', 'plannedWeightAGrams',
+          'plannedWeightBGrams', 'actualWeightAGrams', 'actualWeightBGrams',
+          'scaleFactorA', 'scaleFactorB', 'itemsA', 'itemsB', 'materialCostA',
+          'materialCostB', 'laborCost', 'packagingCost', 'otherCost', 'totalCost',
+          'costPerKg', 'producerName', 'notes', 'status', 'stockDeducted',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'batchNumber', 'productionDate', 'formulaId',
+          'formulaCode', 'formulaName', 'formulaVersion', 'plannedWeightAGrams',
+          'plannedWeightBGrams', 'actualWeightAGrams', 'actualWeightBGrams',
+          'scaleFactorA', 'scaleFactorB', 'itemsA', 'itemsB', 'materialCostA',
+          'materialCostB', 'laborCost', 'packagingCost', 'otherCost', 'totalCost',
+          'costPerKg', 'producerName', 'notes', 'status', 'stockDeducted',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && data.batchNumber is string && data.batchNumber.size() >= 1 && data.batchNumber.size() <= 64
+        && data.productionDate is string && data.productionDate.size() >= 1 && data.productionDate.size() <= 40
+        && isValidId(data.formulaId)
+        && data.formulaCode is string && data.formulaCode.size() >= 1 && data.formulaCode.size() <= 40
+        && data.formulaName is string && data.formulaName.size() >= 1 && data.formulaName.size() <= 180
+        && data.formulaVersion is number && data.formulaVersion >= 1
+        && data.plannedWeightAGrams is number && data.plannedWeightAGrams >= 0
+        && data.plannedWeightBGrams is number && data.plannedWeightBGrams >= 0
+        && data.actualWeightAGrams is number && data.actualWeightAGrams >= 0
+        && data.actualWeightBGrams is number && data.actualWeightBGrams >= 0
+        && data.scaleFactorA is number && data.scaleFactorA >= 0
+        && data.scaleFactorB is number && data.scaleFactorB >= 0
+        && isBoundedMapList(data.itemsA)
+        && isBoundedMapList(data.itemsB)
+        && data.materialCostA is number && data.materialCostA >= 0
+        && data.materialCostB is number && data.materialCostB >= 0
+        && data.laborCost is number && data.laborCost >= 0
+        && data.packagingCost is number && data.packagingCost >= 0
+        && data.otherCost is number && data.otherCost >= 0
+        && data.totalCost is number && data.totalCost >= 0
+        && data.costPerKg is number && data.costPerKg >= 0
+        && data.producerName is string && data.producerName.size() <= 120
+        && data.notes is string && data.notes.size() <= 1000
+        && data.status in ['planned', 'weighing', 'completed', 'cancelled']
+        && data.stockDeducted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryTransaction(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'materialId', 'materialName', 'type',
+          'quantityGrams', 'balanceBeforeGrams', 'balanceAfterGrams',
+          'unitCostPerKg', 'referenceId', 'notes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'materialId', 'materialName', 'type',
+          'quantityGrams', 'balanceBeforeGrams', 'balanceAfterGrams',
+          'unitCostPerKg', 'referenceId', 'notes', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.materialId)
+        && data.materialName is string && data.materialName.size() >= 1 && data.materialName.size() <= 160
+        && data.type in ['in', 'out', 'adjust', 'production']
+        && data.quantityGrams is number
+        && data.balanceBeforeGrams is number && data.balanceBeforeGrams >= 0
+        && data.balanceAfterGrams is number && data.balanceAfterGrams >= 0
+        && data.unitCostPerKg is number && data.unitCostPerKg >= 0
+        && data.referenceId is string && data.referenceId.size() <= 128
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSupplier(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'contactName', 'phone', 'email', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'contactName', 'phone', 'email', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.contactName is string && data.contactName.size() <= 120
+        && data.phone is string && data.phone.size() <= 40
+        && data.email is string && data.email.size() <= 160
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPriceHistory(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'materialId', 'materialName', 'oldPricePerKg',
+          'newPricePerKg', 'effectiveDate', 'notes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'materialId', 'materialName', 'oldPricePerKg',
+          'newPricePerKg', 'effectiveDate', 'notes', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.materialId)
+        && data.materialName is string && data.materialName.size() >= 1 && data.materialName.size() <= 160
+        && data.oldPricePerKg is number && data.oldPricePerKg >= 0
+        && data.newPricePerKg is number && data.newPricePerKg >= 0
+        && data.effectiveDate is string && data.effectiveDate.size() >= 1 && data.effectiveDate.size() <= 40
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'systemName', 'currency', 'defaultUnit',
+          'decimalPlaces', 'lowStockThresholdGrams', 'darkMode', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'systemName', 'currency', 'defaultUnit',
+          'decimalPlaces', 'lowStockThresholdGrams', 'darkMode', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && data.systemName is string && data.systemName.size() >= 1 && data.systemName.size() <= 120
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && data.defaultUnit in ['g', 'kg']
+        && data.decimalPlaces is number && data.decimalPlaces >= 0 && data.decimalPlaces <= 6
+        && data.lowStockThresholdGrams is number && data.lowStockThresholdGrams >= 0
+        && data.darkMode is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinancialRecord(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'type', 'category', 'title', 'transactionDate',
+          'amount', 'quantity', 'quantityUnit', 'unitPrice',
+          'materialId', 'materialName', 'formulaId', 'formulaName',
+          'counterparty', 'paymentMethod', 'referenceNo', 'stockSynced',
+          'notes', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'type', 'category', 'title', 'transactionDate',
+          'amount', 'quantity', 'quantityUnit', 'unitPrice',
+          'materialId', 'materialName', 'formulaId', 'formulaName',
+          'counterparty', 'paymentMethod', 'referenceNo', 'stockSynced',
+          'notes', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && data.type in ['income', 'expense']
+        && data.category in ['fertilizer_sale', 'stock_purchase', 'production_cost', 'other_income', 'other_expense']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.transactionDate is string && data.transactionDate.size() >= 1 && data.transactionDate.size() <= 40
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000000
+        && data.quantity is number && data.quantity >= 0 && data.quantity <= 1000000000
+        && data.quantityUnit is string && data.quantityUnit.size() <= 24
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000000
+        && data.materialId is string && data.materialId.size() <= 128
+        && data.materialName is string && data.materialName.size() <= 160
+        && data.formulaId is string && data.formulaId.size() <= 128
+        && data.formulaName is string && data.formulaName.size() <= 180
+        && data.counterparty is string && data.counterparty.size() <= 160
+        && data.paymentMethod in ['cash', 'transfer', 'credit', 'other']
+        && data.referenceNo is string && data.referenceNo.size() <= 64
+        && data.stockSynced is bool
+        && data.notes is string && data.notes.size() <= 1000
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 1: materials
+    match /materials/{materialId} {
+      allow get: if isVerified() && isValidId(materialId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(materialId)
+        && incoming().id == materialId
+        && isValidMaterial(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(materialId)
+        && isValidMaterial(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Stock movement update
+          incoming().diff(existing()).affectedKeys().hasOnly(['stockGrams', 'updatedAt']) ||
+          // Action 2: Stock purchase price + stock update
+          incoming().diff(existing()).affectedKeys().hasOnly(['stockGrams', 'pricePerKg', 'updatedAt']) ||
+          // Action 3: Selling price per kg update from Finance catalog
+          incoming().diff(existing()).affectedKeys().hasOnly(['sellingPricePerKg', 'updatedAt']) ||
+          // Action 4: Full material detail / COA / price edit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nameTh', 'nameEn', 'chemicalFormula', 'category', 'grade',
+            'purityPercent', 'nutrientBasis', 'nutrients', 'nutrientsAdjustedForPurity',
+            'nutrientSource', 'pricePerKg', 'sellingPricePerKg', 'purchaseUnit', 'stockGrams',
+            'minStockGrams', 'supplierId', 'supplierName', 'expiryDate',
+            'compatibilityGroup', 'maxSolubilityGPerL', 'notes', 'isDemo', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(materialId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 2: formulas
+    match /formulas/{formulaId} {
+      allow get: if isVerified() && isValidId(formulaId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(formulaId)
+        && incoming().id == formulaId
+        && isValidFormula(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(formulaId)
+        && isValidFormula(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Status toggle
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          // Action 2: Selling price per set update from Finance catalog
+          incoming().diff(existing()).affectedKeys().hasOnly(['sellingPricePerSet', 'updatedAt']) ||
+          // Action 3: Formula edit & version bump
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'name', 'description', 'notes', 'status', 'currentVersion',
+            'itemsA', 'itemsB', 'defaultLaborCost', 'defaultPackagingCost',
+            'defaultOtherCost', 'sellingPricePerSet', 'isDemo', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(formulaId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 3: formula_versions (Immutable Snapshots)
+    match /formula_versions/{versionId} {
+      allow get: if isVerified() && isValidId(versionId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(versionId)
+        && incoming().id == versionId
+        && isValidFormulaVersion(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(versionId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 4: productions (Terminal State Locked once completed or cancelled)
+    match /productions/{productionId} {
+      allow get: if isVerified() && isValidId(productionId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(productionId)
+        && incoming().id == productionId
+        && isValidProduction(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(productionId)
+        && isValidProduction(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'completed'
+        && existing().status != 'cancelled'
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update actual weighing & complete batch (lock stockDeducted)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'actualWeightAGrams', 'actualWeightBGrams', 'itemsA', 'itemsB',
+              'materialCostA', 'materialCostB', 'laborCost', 'packagingCost',
+              'otherCost', 'totalCost', 'costPerKg', 'producerName', 'notes',
+              'status', 'stockDeducted', 'updatedAt'
+            ])
+            && (!existing().stockDeducted || incoming().stockDeducted == true)
+          ) ||
+          // Action 2: Cancel planned/weighing batch
+          (
+            incoming().status == 'cancelled'
+            && incoming().stockDeducted == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified()
+        && isValidId(productionId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 5: inventory_transactions (Immutable Ledger)
+    match /inventory_transactions/{txId} {
+      allow get: if isVerified() && isValidId(txId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(txId)
+        && incoming().id == txId
+        && isValidInventoryTransaction(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(txId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 6: suppliers (Owner-Only PII Isolated)
+    match /suppliers/{supplierId} {
+      allow get: if isVerified() && isValidId(supplierId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(supplierId)
+        && incoming().id == supplierId
+        && isValidSupplier(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(supplierId)
+        && isValidSupplier(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'contactName', 'phone', 'email', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(supplierId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 7: price_history (Immutable Ledger)
+    match /price_history/{historyId} {
+      allow get: if isVerified() && isValidId(historyId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(historyId)
+        && incoming().id == historyId
+        && isValidPriceHistory(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(historyId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 8: settings (Single-User Preferences keyed by user UID)
+    match /settings/{settingId} {
+      allow get: if isVerified() && isValidId(settingId) && settingId == request.auth.uid && existing().ownerId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(settingId)
+        && settingId == request.auth.uid
+        && incoming().id == settingId
+        && isValidSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(settingId)
+        && settingId == request.auth.uid
+        && isValidSettings(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'systemName', 'currency', 'defaultUnit', 'decimalPlaces',
+          'lowStockThresholdGrams', 'darkMode', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(settingId) && settingId == request.auth.uid && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 9: financial_records (Income & Expense Ledger)
+    match /financial_records/{recordId} {
+      allow get: if isVerified() && isValidId(recordId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(recordId)
+        && incoming().id == recordId
+        && isValidFinancialRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(recordId)
+        && isValidFinancialRecord(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'type', 'category', 'title', 'transactionDate', 'amount', 'quantity',
+          'quantityUnit', 'unitPrice', 'materialId', 'materialName', 'formulaId',
+          'formulaName', 'counterparty', 'paymentMethod', 'referenceNo',
+          'stockSynced', 'notes', 'isDemo', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(recordId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
