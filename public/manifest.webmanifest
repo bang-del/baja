@@ -1,0 +1,17 @@
+{
+  "name": "AB Fertilizer Lab",
+  "short_name": "AB Lab",
+  "description": "ระบบจัดการสูตรปุ๋ยและวิเคราะห์ธาตุอาหาร A/B",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0E2418",
+  "theme_color": "#0E2418",
+  "icons": [
+    {
+      "src": "/app-icon.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

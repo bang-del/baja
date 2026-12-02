@@ -85,13 +85,19 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           }}
           className="flex items-center gap-2.5 min-w-0 text-left group"
         >
-          <div className="w-9 h-9 rounded-full bg-[#0F2D2B] dark:bg-[#EFF5F4] text-white dark:text-[#0F2D2B] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 shadow-xs">
-            <FlaskConical className="w-4 h-4" />
-          </div>
+          <img
+            src="/src/assets/images/ab_lab_logo_1796201096702.jpg"
+            alt={settings.systemName || 'AB Fertilizer Lab'}
+            referrerPolicy="no-referrer"
+            className="w-10 h-10 rounded-xl object-cover shrink-0 transition-transform group-hover:scale-105 shadow-sm ring-1 ring-[#142B1E]/15 dark:ring-[#CBE4AE]/30"
+          />
           {(!collapsed || isMobile) && (
             <div className="min-w-0">
-              <span className="font-display font-bold text-[15px] tracking-tight text-[#102423] dark:text-[#EEF4F3] block truncate">
+              <span className="font-display font-bold text-[15px] tracking-tight text-[#102423] dark:text-[#EEF4F3] block truncate leading-tight">
                 {settings.systemName || 'AB Fertilizer Lab'}
+              </span>
+              <span className="text-[10px] font-medium tracking-wider uppercase text-[#4B6353] dark:text-[#9CB7A3] block truncate mt-0.5">
+                Precision Hydro Lab
               </span>
             </div>
           )}
@@ -267,15 +273,24 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-2 text-sm min-w-0 px-3.5 py-1.5 rounded-full glass-surface">
+            <div className="flex items-center gap-2 text-sm min-w-0 px-3 py-1.5 rounded-full glass-surface">
               <button
                 type="button"
                 onClick={() => setActiveRoute('dashboard')}
-                className="hidden sm:inline text-[#536968] dark:text-[#97AEAC] hover:text-[#102423] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+                className="flex items-center gap-2 text-[#536968] dark:text-[#97AEAC] hover:text-[#102423] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+                aria-label={settings.systemName || 'AB Fertilizer Lab'}
               >
-                {settings.systemName || 'AB Fertilizer Lab'}
+                <img
+                  src="/src/assets/images/ab_lab_logo_1796201096702.jpg"
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="w-5 h-5 rounded-md object-cover shrink-0 ring-1 ring-[#142B1E]/15 dark:ring-[#CBE4AE]/25"
+                />
+                <span className="hidden sm:inline">
+                  {settings.systemName || 'AB Fertilizer Lab'}
+                </span>
               </button>
-              <span className="hidden sm:inline text-[#A6B9B8] dark:text-white/25">/</span>
+              <span className="text-[#A6B9B8] dark:text-white/25">/</span>
               <span className="font-semibold text-[#102423] dark:text-[#EEF4F3] truncate">
                 {currentNav.labelTh}
               </span>
