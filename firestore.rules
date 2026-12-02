@@ -488,7 +488,10 @@ service cloud.firestore {
 
     // Collection 8: settings (Single-User Preferences keyed by user UID)
     match /settings/{settingId} {
-      allow get: if isVerified() && isValidId(settingId) && settingId == request.auth.uid && existing().ownerId == request.auth.uid;
+      allow get: if isVerified()
+        && isValidId(settingId)
+        && settingId == request.auth.uid
+        && (resource == null || existing().ownerId == request.auth.uid);
       allow list: if false;
       allow create: if isVerified()
         && isValidId(settingId)
