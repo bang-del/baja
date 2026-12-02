@@ -57,6 +57,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     setUnit,
     toggleDarkMode,
     mode,
+    authError,
     user,
     signIn,
     signOut,
@@ -202,14 +203,28 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 </button>
               </div>
             ) : isFirebaseConfigured ? (
-              <button
-                type="button"
-                onClick={() => void signIn()}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0F2D2B] hover:bg-[#19403D] text-white dark:bg-[#EFF5F4] dark:hover:bg-white dark:text-[#0F2D2B] font-semibold transition-colors"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>เชื่อมต่อ Firebase</span>
-              </button>
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => void signIn()}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0F2D2B] hover:bg-[#19403D] text-white dark:bg-[#EFF5F4] dark:hover:bg-white dark:text-[#0F2D2B] font-semibold transition-colors"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>เชื่อมต่อ Firebase</span>
+                </button>
+                {authError && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveRoute('settings');
+                      setMobileOpen(false);
+                    }}
+                    className="w-full text-left text-[11px] leading-snug text-amber-700 dark:text-amber-300 hover:underline px-1"
+                  >
+                    {authError.title} — ดูวิธีแก้ไข
+                  </button>
+                )}
+              </div>
             ) : (
               <p className="text-[11px] text-[#536968] dark:text-[#97AEAC]">
                 เก็บข้อมูลในเบราว์เซอร์

@@ -1,8 +1,12 @@
 import React, { useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  Check,
   Cloud,
   CloudUpload,
+  Copy,
   Download,
+  ExternalLink,
   LogIn,
   LogOut,
   Save,
@@ -30,6 +34,8 @@ export const SettingsPage: React.FC = () => {
     financialRecords,
     mode,
     firebaseConnected,
+    authError,
+    clearAuthError,
     user,
     signIn,
     signOut,
@@ -50,6 +56,20 @@ export const SettingsPage: React.FC = () => {
   const [migrating, setMigrating] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [copiedDomain, setCopiedDomain] = useState(false);
+
+  const currentDomain = typeof window !== 'undefined' ? window.location.hostname : '';
+  const handleCopyDomain = async () => {
+    if (!currentDomain || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(currentDomain);
+      setCopiedDomain(true);
+      pushToast({ type: 'success', title: `คัดลอกโดเมน ${currentDomain} แล้ว` });
+      window.setTimeout(() => setCopiedDomain(false), 2500);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -259,40 +279,103 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-1">
-          {mode === 'firebase' && user ? (
-            <>
+        {authError && (
+          <div className="rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/35 p-4 space-y-2.5 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <div>
+                  <p className="font-semibold">{authError.title}</p>
+                  <p className="mt-0.5 text-amber-800 dark:text-amber-300/90">{authError.detail}</p>
+                </div>
+              </div>
               <button
                 type="button"
-                disabled={migrating}
-                onClick={() => void handleMigrate()}
+                onClick={clearAuthError}
+                className="text-[11px] text-amber-700 dark:text-amber-300 hover:underline shrink-0"
+              >
+                ปิด
+              </button>
+            </div>
+            {authError.code === 'auth/unauthorized-domain' && currentDomain && (
+              <div className="pt-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#132423] border border-amber-200 dark:border-amber-800 font-mono text-[11px] text-[#102423] dark:text-[#EEF4F3]">
+                    {currentDomain}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDomain()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-900 text-white dark:bg-amber-200 dark:text-amber-950 font-semibold hover:opacity-90"
+                  >
+                    {copiedDomain ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedDomain ? 'คัดลอกแล้ว' : 'คัดลอกโดเมน'}</span>
+                  </button>
+                  {firebaseConfigInfo.projectId && (
+                    <a
+                      href={`https://console.firebase.google.com/project/${firebaseConfigInfo.projectId}/authentication/settings`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 font-medium hover:bg-amber-100/70 dark:hover:bg-amber-900/30"
+                    >
+                      <span>เปิด Firebase Authorized Domains</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {mode === 'firebase' && user ? (
+              <>
+                <button
+                  type="button"
+                  disabled={migrating}
+                  onClick={() => void handleMigrate()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full bg-[#0F2D2B] hover:bg-[#19403D] text-white dark:bg-[#EFF5F4] dark:hover:bg-white dark:text-[#0F2D2B] disabled:opacity-50"
+                >
+                  <CloudUpload className="w-4 h-4" />
+                  <span>
+                    {migrating
+                      ? 'กำลังย้ายข้อมูลไปยัง Firebase...'
+                      : 'ย้ายข้อมูลจาก Demo Mode ขึ้น Firebase (ไม่ซ้ำซ้อน)'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-full border border-[#C9D6D5] dark:border-white/15 bg-white/80 dark:bg-white/10 hover:bg-white dark:hover:bg-white/20"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>ออกจากระบบ ({user.email})</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={!isFirebaseConfigured}
+                onClick={() => void signIn()}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full bg-[#0F2D2B] hover:bg-[#19403D] text-white dark:bg-[#EFF5F4] dark:hover:bg-white dark:text-[#0F2D2B] disabled:opacity-50"
               >
-                <CloudUpload className="w-4 h-4" />
-                <span>
-                  {migrating
-                    ? 'กำลังย้ายข้อมูลไปยัง Firebase...'
-                    : 'ย้ายข้อมูลจาก Demo Mode ขึ้น Firebase (ไม่ซ้ำซ้อน)'}
-                </span>
+                <LogIn className="w-4 h-4" />
+                <span>เข้าสู่ระบบด้วย Google เพื่อเริ่มใช้ Firebase Firestore</span>
               </button>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-full border border-[#C9D6D5] dark:border-white/15 bg-white/80 dark:bg-white/10 hover:bg-white dark:hover:bg-white/20"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>ออกจากระบบ ({user.email})</span>
-              </button>
-            </>
-          ) : (
+            )}
+          </div>
+
+          {currentDomain && mode !== 'firebase' && !authError && (
             <button
               type="button"
-              disabled={!isFirebaseConfigured}
-              onClick={() => void signIn()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full bg-[#0F2D2B] hover:bg-[#19403D] text-white dark:bg-[#EFF5F4] dark:hover:bg-white dark:text-[#0F2D2B] disabled:opacity-50"
+              onClick={() => void handleCopyDomain()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-mono rounded-full border border-[#C9D6D5] dark:border-white/15 bg-white/70 dark:bg-white/5 text-[#536968] dark:text-[#97AEAC] hover:text-[#102423] dark:hover:text-white"
+              title="คัดลอกโดเมนนี้ไปเพิ่มใน Firebase Authorized Domains หากใช้งานบนเว็บจริง"
             >
-              <LogIn className="w-4 h-4" />
-              <span>เข้าสู่ระบบด้วย Google เพื่อเริ่มใช้ Firebase Firestore</span>
+              {copiedDomain ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+              <span>โดเมน: {currentDomain}</span>
             </button>
           )}
         </div>

@@ -19,10 +19,13 @@ import type {
 } from '../types/models';
 import {
   auth,
+  consumeGoogleRedirectResult,
+  formatFirebaseAuthError,
   isFirebaseConfigured,
   signInWithGoogle,
   signOutFirebase,
   testFirestoreConnection,
+  type AuthDiagnostic,
 } from '../services/firebase';
 import { createEmptyDataset, DEMO_OWNER_ID, type LabDataset } from '../services/demoData';
 import {
@@ -69,6 +72,8 @@ interface LabContextValue {
   mode: 'firebase' | 'demo';
   firebaseConnected: boolean;
   firebaseError: string | null;
+  authError: AuthDiagnostic | null;
+  clearAuthError: () => void;
   user: User | null;
   authReady: boolean;
   loadingData: boolean;
@@ -200,6 +205,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
   const [firebaseConnected, setFirebaseConnected] = useState(false);
   const [firebaseError, setFirebaseError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<AuthDiagnostic | null>(null);
   const [loadingData, setLoadingData] = useState(true);
 
   const initialLocal = useMemo(() => loadLocalDataset(), []);
@@ -248,9 +254,35 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
+    consumeGoogleRedirectResult()
+      .then((cred) => {
+        if (cred?.user) {
+          setAuthError(null);
+          pushToast({
+            type: 'success',
+            title: 'เข้าสู่ระบบ Firebase สำเร็จ',
+            detail: `บัญชี ${cred.user.email || ''} เชื่อมต่อกับฐานข้อมูล Firestore แล้ว`,
+          });
+        }
+      })
+      .catch((err) => {
+        const diag = formatFirebaseAuthError(err);
+        setAuthError(diag);
+        pushToast({ type: 'error', title: diag.title, detail: diag.detail });
+      });
+
     const unsubAuth = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setAuthReady(true);
+      if (u && !u.emailVerified) {
+        setAuthError({
+          code: 'auth/unverified-email',
+          title: 'บัญชีนี้ยังไม่ได้ยืนยันอีเมล',
+          detail: 'กรุณาใช้อีเมลที่ยืนยันแล้ว หรือลงชื่อเข้าใช้ด้วยบัญชี Google เพื่อเชื่อมต่อฐานข้อมูล',
+        });
+      } else if (u) {
+        setAuthError(null);
+      }
       if (!u) {
         setDataset(loadLocalDataset());
         setLoadingData(false);
@@ -258,7 +290,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     return () => unsubAuth();
-  }, []);
+  }, [pushToast]);
 
   // Subscribe to Firestore collections when authenticated
   useEffect(() => {
@@ -363,22 +395,31 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // ---------- Auth & Migration ----------
 
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
   const signIn = useCallback(async () => {
+    setAuthError(null);
     try {
       const cred = await signInWithGoogle();
-      pushToast({
-        type: 'success',
-        title: 'เข้าสู่ระบบ Firebase สำเร็จ',
-        detail: `บัญชี ${cred.user.email || ''} เชื่อมต่อกับฐานข้อมูล Firestore แล้ว`,
-      });
+      if (cred?.user) {
+        pushToast({
+          type: 'success',
+          title: 'เข้าสู่ระบบ Firebase สำเร็จ',
+          detail: `บัญชี ${cred.user.email || ''} เชื่อมต่อกับฐานข้อมูล Firestore แล้ว`,
+        });
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'ไม่สามารถเข้าสู่ระบบได้';
-      pushToast({ type: 'error', title: 'เข้าสู่ระบบไม่สำเร็จ', detail: msg });
+      const diag = formatFirebaseAuthError(err);
+      setAuthError(diag);
+      pushToast({ type: 'error', title: diag.title, detail: diag.detail });
     }
   }, [pushToast]);
 
   const signOut = useCallback(async () => {
     await signOutFirebase();
+    setAuthError(null);
     setDataset(loadLocalDataset());
     pushToast({
       type: 'info',
@@ -1476,6 +1517,8 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     mode,
     firebaseConnected,
     firebaseError,
+    authError,
+    clearAuthError,
     user,
     authReady,
     loadingData,
